@@ -1,0 +1,40 @@
+{
+  "skill_name": "image-reader",
+  "evals": [
+    {
+      "id": 1,
+      "name": "单图分析请求",
+      "prompt": "读一下这张图 /Users/test/Desktop/screenshot.png",
+      "expected_output": "能够正确识别并分析图片内容，返回结构化的分析结果",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "OCR文字提取请求",
+      "prompt": "提取这张图里的文字内容",
+      "expected_output": "完整提取图片中的所有文字，保留格式结构",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "截图分析请求",
+      "prompt": "看下这个截图是什么意思",
+      "expected_output": "识别截图中的应用/界面，提取界面元素和文字，提供操作建议",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "批量图片分析",
+      "prompt": "分析这三张图的区别：/Users/test/img1.jpg /Users/test/img2.jpg /Users/test/img3.jpg",
+      "expected_output": "分别分析每张图片，然后进行对比分析",
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "网络图片URL分析",
+      "prompt": "识别这张图片里的内容：https://example.com/photo.jpg",
+      "expected_output": "能够处理网络URL，下载并分析图片内容",
+      "files": []
+    }
+  ]
+}
