@@ -31,13 +31,22 @@ OpenClaw uses workspace-based prompt injection combined with event-driven hooks.
 ### 1. Install the Skill
 
 ```bash
-clawdhub install self-improving-agent
+openclaw skills install @pskoett/self-improving-agent
 ```
 
-Or copy manually:
+Or with the ClawHub CLI (`npm i -g clawhub`) — note this installs into
+`./skills` under the current working directory, not the workspace:
 
 ```bash
-cp -r self-improving-agent ~/.openclaw/skills/
+clawhub install @pskoett/self-improving-agent
+```
+
+Or copy manually — the skill package is the `self-improving-agent/`
+subfolder of the repo, not the repo root:
+
+```bash
+git clone https://github.com/pskoett/self-improving-agent.git /tmp/self-improving-agent-repo
+cp -r /tmp/self-improving-agent-repo/self-improving-agent ~/.openclaw/skills/self-improving-agent
 ```
 
 ### 2. Install the Hook (Optional)
@@ -45,7 +54,7 @@ cp -r self-improving-agent ~/.openclaw/skills/
 Copy the hook to OpenClaw's hooks directory:
 
 ```bash
-cp -r hooks/openclaw ~/.openclaw/hooks/self-improvement
+cp -r ~/.openclaw/skills/self-improving-agent/hooks/openclaw ~/.openclaw/hooks/self-improvement
 ```
 
 Enable the hook:
@@ -53,6 +62,15 @@ Enable the hook:
 ```bash
 openclaw hooks enable self-improvement
 ```
+
+The hook does two things:
+
+- **`agent:bootstrap`** — injects the self-improvement reminder into session
+  context (and flags auto-detected errors awaiting triage)
+- **`command:new` / `command:reset`** — sweeps the transcript of the session
+  that just ended for error patterns and appends pending entries to
+  `<workspace>/.learnings/ERRORS.md` (only if `.learnings/` exists — see
+  [Error Detection](#error-detection))
 
 ### 3. Create Learning Files
 
@@ -158,6 +176,8 @@ Is the learning project-specific?
 
 OpenClaw provides tools for cross-session communication:
 
+Use these only when cross-session sharing is explicitly needed and the environment is trusted. Prefer short sanitized summaries over raw transcripts, command output, or secret-bearing content.
+
 ### sessions_list
 
 View active and recent sessions:
@@ -172,12 +192,16 @@ Read transcript from another session:
 sessions_history(sessionKey="session-id", limit=50)
 ```
 
+Only read another session's transcript when the user explicitly wants shared context or continuation across sessions.
+
 ### sessions_send
 
 Send message to another session:
 ```
 sessions_send(sessionKey="session-id", message="Learning: API requires X-Custom-Header")
 ```
+
+Prefer sending a concise learning summary plus relevant paths rather than forwarding raw transcript content.
 
 ### sessions_spawn
 
@@ -195,6 +219,57 @@ sessions_spawn(task="Research X and report back", label="research")
 | `command:reset` | When `/reset` command issued |
 | `command:stop` | When `/stop` command issued |
 | `gateway:startup` | When gateway starts |
+| `gateway:shutdown` | When gateway shuts down |
+| `message:received` / `message:sent` | Around message delivery |
+| `session:compact:before` / `:after` | Around session compaction |
+
+**Important:** OpenClaw has **no per-tool-call event** — nothing fires after
+each individual tool call, so real-time per-command error detection is not
+possible. Error detection is done at session end instead (see below).
+
+## Error Detection
+
+The skill's hook (`hooks/openclaw/`) implements a **session-end error
+sweep**:
+
+1. When `/new` or `/reset` ends a session, the hook resolves the ended
+   session's transcript from `context.previousSessionEntry` (falling back to
+   `<workspace>/sessions/<sessionId>.jsonl`) — the same source OpenClaw's
+   bundled `session-memory` hook uses.
+2. The transcript is scanned against a fixed error-pattern list (`Error:`,
+   `command not found`, `Traceback`, `npm ERR!`, `Permission denied`, …).
+3. Matches are appended to `<workspace>/.learnings/ERRORS.md` as a `pending`
+   entry with `Source: openclaw-error-sweep`, containing at most 5 short
+   excerpts (truncated to 200 chars, common secret shapes redacted,
+   duplicates skipped). Each entry is stamped with deterministic
+   `Pattern-Key` values derived from the matched pattern (for example
+   `ModuleNotFoundError` → `deps.module-not-found`), so recurrences can be
+   counted by key during triage — see the Pattern-Key Taxonomy in `SKILL.md`.
+4. At the next `agent:bootstrap`, the injected reminder includes a
+   **pending triage** note so the agent reviews the auto-detected entries —
+   confirming real errors, filling in fixes, or deleting noise.
+
+### Enabling / Disabling the Sweep
+
+The sweep is opt-in and gated on the `.learnings/` directory:
+
+```bash
+# Enable
+mkdir -p ~/.openclaw/workspace/.learnings
+
+# Disable (reminder injection keeps working)
+rm -r ~/.openclaw/workspace/.learnings
+```
+
+### Sweep Limitations
+
+- Sessions that are never ended with `/new` or `/reset` are not swept.
+- Detection happens at session end, not immediately after the failing
+  command — there is no per-tool-call event to hook.
+- Pattern matching is heuristic; it can flag false positives such as prose
+  containing the word "failed" — that's what the triage step is for.
+- Excerpts are redacted with best-effort rules; treat `.learnings/` as
+  potentially sensitive and keep it out of version control by default.
 
 ## Detection Triggers
 
@@ -240,6 +315,16 @@ openclaw status
 1. Verify `.learnings/` directory exists
 2. Check file permissions
 3. Ensure workspace path is configured correctly
+
+### Error sweep not writing entries
+
+1. Verify `<workspace>/.learnings/` exists (the sweep is opt-in and skips
+   silently without it)
+2. End the session with `/new` or `/reset` — the sweep only runs on those
+   commands
+3. Confirm a transcript exists in `<workspace>/sessions/`
+4. Run the gateway with `SELF_IMPROVEMENT_HOOK_DEBUG=1` to surface hook errors
+5. Remember excerpts already present in `ERRORS.md` are skipped (dedupe)
 
 ### Skill not loading
 

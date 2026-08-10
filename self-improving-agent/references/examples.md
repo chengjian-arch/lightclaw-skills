@@ -62,12 +62,12 @@ Use `pnpm install` for this project.
 ### Resolution
 - **Resolved**: 2025-01-15T14:30:00Z
 - **Commit/PR**: N/A - knowledge update
-- **Notes**: Added to CLAUDE.md for future reference
+- **Notes**: Added to TOOLS.md for future reference
 
 ---
 ```
 
-## Learning: Promoted to CLAUDE.md
+## Learning: Promoted to TOOLS.md
 
 ```markdown
 ## [LRN-20250115-003] best_practice
@@ -75,7 +75,7 @@ Use `pnpm install` for this project.
 **Logged**: 2025-01-15T16:00:00Z
 **Priority**: high
 **Status**: promoted
-**Promoted**: CLAUDE.md
+**Promoted**: TOOLS.md
 **Area**: backend
 
 ### Summary
@@ -172,15 +172,15 @@ Or update Dockerfile: `FROM --platform=linux/amd64 python:3.11-slim`
 **Area**: backend
 
 ### Summary
-Third-party payment API timeout during checkout
+Third-party API timeout during request processing
 
 ### Error
 ```
-TimeoutError: Request to payments.example.com timed out after 30000ms
+TimeoutError: Request to api.example.com timed out after 30000ms
 ```
 
 ### Context
-- Command: POST /api/checkout
+- Command: POST /api/process
 - Timeout set to 30s
 - Occurs during peak hours (lunch, evening)
 
@@ -189,7 +189,7 @@ Implement retry with exponential backoff. Consider circuit breaker pattern.
 
 ### Metadata
 - Reproducible: yes (during peak hours)
-- Related Files: src/services/payment.ts
+- Related Files: src/services/api-client.ts
 - See Also: ERR-20250115-X1Y, ERR-20250118-Z3W
 
 ---
